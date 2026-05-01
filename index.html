@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StoryDrop — Viral Crush Story Generator</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&amp;family=Noto+Sans+Devanagari:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        outfit: ['Outfit', 'sans-serif'],
+        hindi: ['Noto Sans Devanagari', 'sans-serif']
+      }
+    }
+  }
+}
+</script>
+  <style>
+html, body { height: 100%; margin: 0; }
+* { box-sizing: border-box; }
+
+.app-root {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+/* Animated gradient bg */
+.hero-bg {
+  background: linear-gradient(135deg, #0f0f1a 0%, #1a0a2e 30%, #2d1b4e 50%, #1a0a2e 70%, #0f0f1a 100%);
+  position: relative;
+}
+.hero-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 20% 50%, rgba(255,50,100,0.15) 0%, transparent 60%),
+              radial-gradient(ellipse at 80% 20%, rgba(139,92,246,0.12) 0%, transparent 50%),
+              radial-gradient(ellipse at 50% 80%, rgba(251,146,60,0.08) 0%, transparent 50%);
+  pointer-events: none;
+}
+
+/* Floating hearts animation */
+@keyframes floatUp {
+  0% { transform: translateY(100%) scale(0); opacity: 0; }
+  20% { opacity: 0.8; transform: translateY(60%) scale(1); }
+  100% { transform: translateY(-120%) scale(0.5); opacity: 0; }
+}
+.heart-particle {
+  position: absolute;
+  animation: floatUp linear infinite;
+  pointer-events: none;
+  font-size: 1.2rem;
+}
+
+/* Glow button */
+.glow-btn {
+  background: linear-gradient(135deg, #f43f5e, #e11d48, #be123c);
+  box-shadow: 0 0 30px rgba(244,63,94,0.4), 0 4px 20px rgba(0,0,0,0.3);
+  transition: all 0.3s;
+}
+.glow-btn:hover {
+  box-shadow: 0 0 50px rgba(244,63,94,0.6), 0 6px 30px rgba(0,0,0,0.4);
+  transform: translateY(-2px);
+}
+
+/* Card glass */
+.glass-card {
+  background: rgba(255,255,255,0.04);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+/* Story output typing effect */
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+.cursor-blink::after {
+  content: '|';
+  animation: blink 0.8s infinite;
+  color: #f43f5e;
+  font-weight: 300;
+}
+
+/* Select styling */
+.custom-select {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.12);
+  color: #e2e8f0;
+  transition: all 0.2s;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%239ca3af' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+.custom-select:focus {
+  border-color: rgba(244,63,94,0.5);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(244,63,94,0.15);
+}
+.custom-select option { background: #1a0a2e; color: #e2e8f0; }
+
+/* Scroll fade in */
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-in { animation: fadeSlideUp 0.6s ease forwards; }
+
+/* Pulse ring on generate */
+@keyframes pulseRing {
+  0% { box-shadow: 0 0 0 0 rgba(244,63,94,0.6); }
+  100% { box-shadow: 0 0 0 20px rgba(244,63,94,0); }
+}
+.pulse-ring { animation: pulseRing 0.6s ease; }
+
+/* Story card hover */
+.story-sample:hover {
+  transform: translateY(-4px);
+  border-color: rgba(244,63,94,0.3);
+}
+
+/* Toast */
+.toast-msg {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+  background: #10b981; color: #fff; padding: 10px 24px; border-radius: 99px;
+  font-weight: 600; z-index: 999; opacity: 0; transition: opacity 0.3s;
+  pointer-events: none; font-size: 0.9rem;
+}
+.toast-msg.show { opacity: 1; }
+
+/* Upgrade modal */
+.modal-backdrop {
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(4px);
+}
+.upgrade-modal {
+  animation: slideUp 0.4s ease;
+}
+@keyframes slideUp {
+  from { transform: translateY(100px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* Counter badge */
+.gen-counter {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.8rem;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: rgba(139,92,246,0.1);
+  border: 1px solid rgba(139,92,246,0.3);
+  color: #a78bfa;
+}
+
+/* Pricing card */
+.pricing-popular {
+  border: 2px solid #f43f5e;
+  position: relative;
+}
+.pricing-popular::before {
+  content: '🔥 MOST POPULAR';
+  position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
+  background: linear-gradient(135deg, #f43f5e, #e11d48);
+  color: #fff; font-size: 0.7rem; font-weight: 700; padding: 4px 16px;
+  border-radius: 99px; letter-spacing: 0.05em;
+}
+
+/* Spinner */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner { width: 20px; height: 20px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; display: inline-block; }
+</style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full font-outfit">
+  <div class="app-root hero-bg" id="appRoot"><!-- Floating hearts container -->
+   <div id="heartsContainer" class="fixed inset-0 pointer-events-none overflow-hidden" style="z-index:0;"></div><!-- NAV -->
+   <nav class="relative z-10 flex items-center justify-between px-5 py-4 md:px-12 md:py-5 max-w-6xl mx-auto">
+    <div class="flex items-center gap-2"><span class="text-2xl">💘</span> <span class="text-white font-bold text-xl tracking-tight" id="navBrand">StoryDrop</span>
+    </div>
+    <div class="hidden md:flex items-center gap-8 text-sm text-gray-400"><a href="#generator" class="hover:text-white transition">Generator</a> <a href="#examples" class="hover:text-white transition">Examples</a> <a href="#pricing" class="hover:text-white transition">Pricing</a>
+    </div><a href="#generator" class="glow-btn text-white text-sm font-semibold px-5 py-2.5 rounded-full">Try Free</a>
+   </nav><!-- HERO -->
+   <section class="relative z-10 text-center px-5 pt-12 pb-16 md:pt-20 md:pb-24 max-w-3xl mx-auto">
+    <div class="inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-1.5 text-xs text-gray-300 mb-6"><span class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span> 10,000+ stories generated this week
+    </div>
+    <h1 id="heroTitle" class="text-4xl md:text-6xl font-extrabold text-white leading-tight mb-5">Create Viral Crush Stories in Seconds 💔🔥</h1>
+    <p id="heroSubtitle" class="text-lg md:text-xl text-gray-300 mb-8 max-w-xl mx-auto leading-relaxed">Hooks, drama, emotions—ready-to-post scripts for Reels &amp; Shorts. No writing skills needed.</p><a href="#generator" id="heroCta" class="glow-btn inline-flex items-center gap-2 text-white font-bold text-lg px-8 py-4 rounded-full"> <i data-lucide="sparkles" style="width:20px;height:20px;"></i> <span id="heroCtaText">Generate Story Free</span> </a>
+    <div class="flex items-center justify-center gap-6 mt-8 text-sm text-gray-400"><span class="flex items-center gap-1"><i data-lucide="check-circle" style="width:16px;height:16px;color:#10b981;"></i> No login</span> <span class="flex items-center gap-1"><i data-lucide="check-circle" style="width:16px;height:16px;color:#10b981;"></i> 100% free</span> <span class="flex items-center gap-1"><i data-lucide="check-circle" style="width:16px;height:16px;color:#10b981;"></i> Hindi + English</span>
+    </div>
+   </section><!-- GENERATOR -->
+   <section id="generator" class="relative z-10 px-5 pb-16 md:pb-24 max-w-2xl mx-auto">
+    <div class="glass-card rounded-2xl p-6 md:p-8">
+     <h2 class="text-white font-bold text-xl mb-6 flex items-center justify-between gap-2"><span class="flex items-center gap-2"><i data-lucide="wand-2" style="width:22px;height:22px;color:#f43f5e;"></i> Story Generator</span> <span class="gen-counter"><i data-lucide="zap" style="width:14px;height:14px;"></i><span id="genCounter">0/1</span></span></h2>
+     <div class="grid grid-cols-2 gap-3 mb-4">
+      <div><label class="text-xs text-gray-400 mb-1 block font-medium">Category</label> <select id="selCategory" class="custom-select w-full rounded-xl px-4 py-3 text-sm"> <option value="crush">💘 Crush Story</option> <option value="drama">😤 Relationship Drama</option> <option value="funny">😂 Funny Chat</option> <option value="jealousy">😒 Jealousy Moment</option> <option value="caught">😱 "Caught" Situation</option> <option value="sibling">👊 Sibling Fight</option> </select>
+      </div>
+      <div><label class="text-xs text-gray-400 mb-1 block font-medium">Language</label> <select id="selLanguage" class="custom-select w-full rounded-xl px-4 py-3 text-sm"> <option value="hinglish">🇮🇳 Hinglish</option> <option value="hindi">🇮🇳 Hindi</option> <option value="english">🇬🇧 English</option> </select>
+      </div>
+      <div><label class="text-xs text-gray-400 mb-1 block font-medium">Tone</label> <select id="selTone" class="custom-select w-full rounded-xl px-4 py-3 text-sm"> <option value="emotional">🥺 Emotional</option> <option value="funny">😂 Funny</option> <option value="dramatic">🎭 Dramatic</option> </select>
+      </div>
+      <div><label class="text-xs text-gray-400 mb-1 block font-medium">Length</label> <select id="selLength" class="custom-select w-full rounded-xl px-4 py-3 text-sm"> <option value="short">⚡ Short</option> <option value="medium">📝 Medium</option> <option value="long">📖 Long</option> </select>
+      </div>
+     </div>
+     <div class="flex items-center gap-3 mb-4"><label class="text-xs text-gray-400 font-medium flex items-center gap-2 cursor-pointer"> <input type="checkbox" id="chkDialogue" class="accent-rose-500 w-4 h-4"> Dialogue format </label> <label class="text-xs text-gray-400 font-medium flex items-center gap-2 cursor-pointer"> <input type="checkbox" id="chkHashtags" checked class="accent-rose-500 w-4 h-4"> Add hashtags </label>
+     </div><button id="btnGenerate" onclick="generateStory()" class="glow-btn w-full text-white font-bold py-4 rounded-xl text-base flex items-center justify-center gap-2 mb-5"> <i data-lucide="sparkles" style="width:18px;height:18px;"></i> <span>Generate Story ✨</span> </button> <!-- Output -->
+     <div id="outputBox" class="hidden">
+      <div class="bg-black/30 rounded-xl p-5 border border-white/5 mb-3">
+       <div class="flex items-center justify-between mb-3"><span class="text-xs font-semibold text-rose-400 uppercase tracking-wider">Your Story</span>
+        <div class="flex gap-2"><button onclick="copyStory()" class="flex items-center gap-1 text-xs text-gray-400 hover:text-white transition bg-white/5 px-3 py-1.5 rounded-lg"> <i data-lucide="copy" style="width:13px;height:13px;"></i> Copy </button> <button onclick="downloadStory()" class="flex items-center gap-1 text-xs text-gray-400 hover:text-white transition bg-white/5 px-3 py-1.5 rounded-lg"> <i data-lucide="download" style="width:13px;height:13px;"></i> Download </button>
+        </div>
+       </div>
+       <div id="storyOutput" class="text-gray-200 text-sm leading-relaxed whitespace-pre-wrap"></div>
+      </div>
+      <div id="storyCodeBox" class="bg-rose-500/10 border border-rose-500/30 rounded-xl p-4 mb-4">
+       <div class="flex items-center justify-between mb-2"><span class="text-xs font-semibold text-rose-400 uppercase tracking-wider">💾 Save Your Story</span> <button onclick="copyStoryCode()" class="text-xs text-rose-400 hover:text-rose-300 transition"> Copy Code </button>
+       </div>
+       <p class="text-gray-400 text-xs mb-3">Share this code with friends or save it to retrieve this story later — no login needed!</p>
+       <div class="bg-black/40 rounded-lg px-4 py-3 font-mono text-white text-center text-sm tracking-wider" id="storyCodeDisplay">
+        CODE
+       </div>
+      </div><button onclick="generateStory()" class="w-full text-center text-sm text-rose-400 hover:text-rose-300 transition py-2"> 🔄 Generate another one </button>
+     </div>
+    </div>
+   </section><!-- EXAMPLES -->
+   <section id="examples" class="relative z-10 px-5 pb-16 md:pb-24 max-w-4xl mx-auto">
+    <h2 class="text-white font-bold text-2xl md:text-3xl text-center mb-3">Viral Story Examples 🔥</h2>
+    <p class="text-gray-400 text-center text-sm mb-10">Real stories generated by StoryDrop — ready to post</p>
+    <div class="grid md:grid-cols-3 gap-4">
+     <div class="glass-card story-sample rounded-xl p-5 transition-all duration-300 cursor-default">
+      <div class="flex items-center gap-2 mb-3"><span class="bg-rose-500/20 text-rose-400 text-xs font-semibold px-2.5 py-1 rounded-full">💘 Crush</span> <span class="text-xs text-gray-500">Hinglish • Emotional</span>
+      </div>
+      <p class="text-gray-200 text-sm leading-relaxed mb-3"><strong class="text-white">Hook:</strong> "Usne mujhe block kiya… par reason sun ke ro doge"</p>
+      <p class="text-gray-400 text-xs">Maine usse sirf ek message kiya tha — "I miss you." Usne block nahi kiya, usne apna number change kar liya...</p>
+      <div class="mt-3 flex flex-wrap gap-1.5"><span class="text-xs text-rose-400/60">#crushstory</span> <span class="text-xs text-rose-400/60">#sadlove</span> <span class="text-xs text-rose-400/60">#viral</span>
+      </div>
+     </div>
+     <div class="glass-card story-sample rounded-xl p-5 transition-all duration-300 cursor-default">
+      <div class="flex items-center gap-2 mb-3"><span class="bg-yellow-500/20 text-yellow-400 text-xs font-semibold px-2.5 py-1 rounded-full">😂 Funny</span> <span class="text-xs text-gray-500">Hinglish • Comedy</span>
+      </div>
+      <p class="text-gray-200 text-sm leading-relaxed mb-3"><strong class="text-white">Hook:</strong> "Bhai ne propose kiya… galat ladki ko 💀"</p>
+      <p class="text-gray-400 text-xs">Usne 2 ghante speech prepare ki. Rose leke gaya. Ghutno pe baitha. Ladki boli — "Bhaiya, main 10th mein hoon"...</p>
+      <div class="mt-3 flex flex-wrap gap-1.5"><span class="text-xs text-yellow-400/60">#funnymoments</span> <span class="text-xs text-yellow-400/60">#comedy</span> <span class="text-xs text-yellow-400/60">#reels</span>
+      </div>
+     </div>
+     <div class="glass-card story-sample rounded-xl p-5 transition-all duration-300 cursor-default">
+      <div class="flex items-center gap-2 mb-3"><span class="bg-purple-500/20 text-purple-400 text-xs font-semibold px-2.5 py-1 rounded-full">🎭 Drama</span> <span class="text-xs text-gray-500">Hindi • Dramatic</span>
+      </div>
+      <p class="text-gray-200 text-sm leading-relaxed mb-3"><strong class="text-white">Hook:</strong> "उसने कहा 'I love you'… दोनों को एक साथ"</p>
+      <p class="text-gray-400 text-xs">दोनों बेस्ट फ्रेंड्स थीं। एक दिन पता चला — वो दोनों को same message भेजता था, copy-paste...</p>
+      <div class="mt-3 flex flex-wrap gap-1.5"><span class="text-xs text-purple-400/60">#drama</span> <span class="text-xs text-purple-400/60">#betrayal</span> <span class="text-xs text-purple-400/60">#trending</span>
+      </div>
+     </div>
+    </div>
+   </section><!-- HOW IT WORKS -->
+   <section class="relative z-10 px-5 pb-16 md:pb-24 max-w-3xl mx-auto text-center">
+    <h2 class="text-white font-bold text-2xl md:text-3xl mb-10">How It Works ⚡</h2>
+    <div class="grid grid-cols-3 gap-4 md:gap-8">
+     <div>
+      <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-rose-500/10 flex items-center justify-center text-2xl">
+       1️⃣
+      </div>
+      <h3 class="text-white font-semibold text-sm mb-1">Select</h3>
+      <p class="text-gray-400 text-xs">Choose category, tone &amp; language</p>
+     </div>
+     <div>
+      <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-rose-500/10 flex items-center justify-center text-2xl">
+       2️⃣
+      </div>
+      <h3 class="text-white font-semibold text-sm mb-1">Generate</h3>
+      <p class="text-gray-400 text-xs">Get a complete viral story</p>
+     </div>
+     <div>
+      <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-rose-500/10 flex items-center justify-center text-2xl">
+       3️⃣
+      </div>
+      <h3 class="text-white font-semibold text-sm mb-1">Post</h3>
+      <p class="text-gray-400 text-xs">Copy, paste &amp; go viral</p>
+     </div>
+    </div>
+   </section><!-- PRICING -->
+   <section id="pricing" class="relative z-10 px-5 pb-16 md:pb-24 max-w-3xl mx-auto">
+    <h2 class="text-white font-bold text-2xl md:text-3xl text-center mb-3">Simple Pricing 💎</h2>
+    <p class="text-gray-400 text-center text-sm mb-10">Start free, upgrade when you're addicted</p>
+    <div class="grid md:grid-cols-3 gap-4">
+     <div class="glass-card rounded-2xl p-6 text-center">
+      <h3 class="text-white font-bold text-lg mb-1">Free</h3>
+      <p id="freePriceLabel" class="text-gray-400 text-sm mb-4">Free Forever</p>
+      <p class="text-3xl font-extrabold text-white mb-5">₹0</p>
+      <ul class="text-left text-sm text-gray-300 space-y-2 mb-6">
+       <li class="flex items-center gap-2"><i data-lucide="check" style="width:15px;height:15px;color:#10b981;"></i> 5 stories/day</li>
+       <li class="flex items-center gap-2"><i data-lucide="check" style="width:15px;height:15px;color:#10b981;"></i> 3 categories</li>
+       <li class="flex items-center gap-2"><i data-lucide="check" style="width:15px;height:15px;color:#10b981;"></i> Copy &amp; download</li>
+      </ul><button class="w-full py-3 rounded-xl border border-white/10 text-white text-sm font-semibold hover:bg-white/5 transition">Current Plan</button>
+     </div>
+     <div class="glass-card pricing-popular rounded-2xl p-6 text-center">
+      <h3 class="text-white font-bold text-lg mb-1 mt-2">Pro</h3>
+      <p class="text-gray-400 text-sm mb-4">For serious creators</p>
+      <p class="text-3xl font-extrabold text-white mb-1" id="proPriceLabel">₹199<span class="text-base font-normal text-gray-400">/mo</span></p>
+      <p class="text-xs text-rose-400 mb-5">Save 50% — launch offer</p>
+      <ul class="text-left text-sm text-gray-300 space-y-2 mb-6">
+       <li class="flex items-center gap-2"><i data-lucide="check" style="width:15px;height:15px;color:#f43f5e;"></i> Unlimited stories</li>
+       <li class="flex items-center gap-2"><i data-lucide="check" style="width:15px;height:15px;color:#f43f5e;"></i> All 6 categories</li>
+       <li class="flex items-center gap-2"><i data-lucide="check" style="width:15px;height:15px;color:#f43f5e;"></i> Premium templates</li>
+       <li class="flex items-center gap-2"><i data-lucide="check" style="width:15px;height:15px;color:#f43f5e;"></i> Hook library</li>
+      </ul><button class="glow-btn w-full py-3 rounded-xl text-white text-sm font-bold">Get Pro 🚀</button>
+     </div>
+     <div class="glass-card rounded-2xl p-6 text-center">
+      <h3 class="text-white font-bold text-lg mb-1">Creator Bundle</h3>
+      <p class="text-gray-400 text-sm mb-4">Full content arsenal</p>
+      <p class="text-3xl font-extrabold text-white mb-5">₹499<span class="text-base font-normal text-gray-400">/mo</span></p>
+      <ul class="text-left text-sm text-gray-300 space-y-2 mb-6">
+       <li class="flex items-center gap-2"><i data-lucide="check" style="width:15px;height:15px;color:#a78bfa;"></i> Everything in Pro</li>
+       <li class="flex items-center gap-2"><i data-lucide="check" style="width:15px;height:15px;color:#a78bfa;"></i> Script + caption pack</li>
+       <li class="flex items-center gap-2"><i data-lucide="check" style="width:15px;height:15px;color:#a78bfa;"></i> Trending hooks daily</li>
+       <li class="flex items-center gap-2"><i data-lucide="check" style="width:15px;height:15px;color:#a78bfa;"></i> Priority support</li>
+      </ul><button class="w-full py-3 rounded-xl border border-purple-500/30 text-purple-300 text-sm font-semibold hover:bg-purple-500/10 transition">Go Creator</button>
+     </div>
+    </div>
+   </section><!-- FAQ -->
+   <section class="relative z-10 px-5 pb-16 md:pb-24 max-w-2xl mx-auto">
+    <h2 class="text-white font-bold text-2xl text-center mb-8">FAQs 🤔</h2>
+    <div class="space-y-3" id="faqContainer">
+     <div class="glass-card rounded-xl overflow-hidden faq-item"><button onclick="toggleFaq(this)" class="w-full text-left px-5 py-4 flex items-center justify-between text-white text-sm font-medium"> Is it really free? <i data-lucide="chevron-down" style="width:16px;height:16px;" class="faq-icon transition-transform duration-200"></i> </button>
+      <div class="faq-answer hidden px-5 pb-4 text-gray-400 text-sm">
+       Yes! Get 5 free stories every day. No credit card or login required.
+      </div>
+     </div>
+     <div class="glass-card rounded-xl overflow-hidden faq-item"><button onclick="toggleFaq(this)" class="w-full text-left px-5 py-4 flex items-center justify-between text-white text-sm font-medium"> Can I use stories on my Instagram page? <i data-lucide="chevron-down" style="width:16px;height:16px;" class="faq-icon transition-transform duration-200"></i> </button>
+      <div class="faq-answer hidden px-5 pb-4 text-gray-400 text-sm">
+       Absolutely! All stories are yours to post anywhere — Reels, Shorts, pages, wherever.
+      </div>
+     </div>
+     <div class="glass-card rounded-xl overflow-hidden faq-item"><button onclick="toggleFaq(this)" class="w-full text-left px-5 py-4 flex items-center justify-between text-white text-sm font-medium"> Can I earn money with these stories? <i data-lucide="chevron-down" style="width:16px;height:16px;" class="faq-icon transition-transform duration-200"></i> </button>
+      <div class="faq-answer hidden px-5 pb-4 text-gray-400 text-sm">
+       Yes! Run a story page, do paid promotions, or sell scripts to creators. Many users earn ₹10K–₹50K/month.
+      </div>
+     </div>
+    </div>
+   </section><!-- FOOTER -->
+   <footer class="relative z-10 border-t border-white/5 px-5 py-8 text-center">
+    <div class="flex items-center justify-center gap-2 mb-3"><span class="text-xl">💘</span> <span class="text-white font-bold">StoryDrop</span>
+    </div>
+    <p class="text-gray-500 text-xs mb-4">Made with love for Indian creators 🇮🇳</p>
+    <div class="flex justify-center gap-4 text-gray-500"><a href="#" class="hover:text-white transition"><i data-lucide="instagram" style="width:18px;height:18px;"></i></a> <a href="#" class="hover:text-white transition"><i data-lucide="youtube" style="width:18px;height:18px;"></i></a> <a href="#" class="hover:text-white transition"><i data-lucide="twitter" style="width:18px;height:18px;"></i></a> <a href="#" class="hover:text-white transition"><i data-lucide="mail" style="width:18px;height:18px;"></i></a>
+    </div>
+   </footer><!-- end appRoot --> <!-- Toast -->
+   <div id="toast" class="toast-msg">
+    Copied to clipboard! ✅
+   </div><!-- UPGRADE MODAL -->
+   <div id="upgradeModal" class="hidden fixed inset-0 modal-backdrop z-50 flex items-end md:items-center md:justify-center p-4">
+    <div class="upgrade-modal w-full md:max-w-lg bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 rounded-3xl md:rounded-2xl p-6 md:p-8 border border-white/10">
+     <button onclick="closeUpgradeModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white transition"> <i data-lucide="x" style="width:24px;height:24px;"></i> </button>
+     <div class="text-center mb-6">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-rose-500/20 to-purple-500/20 flex items-center justify-center text-3xl">
+       🔥
+      </div>
+      <h3 class="text-white font-bold text-2xl mb-2">You've used your free story!</h3>
+      <p class="text-gray-400 text-sm">Get unlimited generations with Pro — and start earning money with your stories.</p>
+     </div>
+     <div class="grid grid-cols-3 gap-3 mb-6">
+      <div class="bg-white/5 rounded-xl p-3 text-center">
+       <div class="text-xl font-bold text-white">
+        ∞
+       </div>
+       <div class="text-xs text-gray-400 mt-1">
+        Unlimited stories
+       </div>
+      </div>
+      <div class="bg-white/5 rounded-xl p-3 text-center">
+       <div class="text-xl font-bold text-rose-400">
+        🏆
+       </div>
+       <div class="text-xs text-gray-400 mt-1">
+        Premium templates
+       </div>
+      </div>
+      <div class="bg-white/5 rounded-xl p-3 text-center">
+       <div class="text-xl font-bold text-purple-400">
+        ⚡
+       </div>
+       <div class="text-xs text-gray-400 mt-1">
+        Trending hooks
+       </div>
+      </div>
+     </div>
+     <div class="space-y-3 mb-6">
+      <button onclick="selectPlan('pro')" class="w-full glow-btn text-white font-bold py-4 px-6 rounded-xl text-base transition hover:scale-105"><span class="flex items-center justify-between"><span>Upgrade to Pro</span><span class="text-sm font-normal">₹199/mo</span></span></button> <button onclick="selectPlan('creator')" class="w-full border-2 border-purple-500/40 text-purple-300 font-bold py-4 px-6 rounded-xl text-base hover:border-purple-500/60 hover:bg-purple-500/5 transition"><span class="flex items-center justify-between"><span>Creator Bundle</span><span class="text-sm font-normal">₹499/mo</span></span></button>
+     </div>
+     <p class="text-center text-xs text-gray-500">First month 50% off 🎉 Cancel anytime. No credit card required.</p>
+    </div>
+   </div><!-- SUCCESS MODAL -->
+   <div id="successModal" class="hidden fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4">
+    <div class="upgrade-modal w-full max-w-md bg-gradient-to-b from-green-900/40 via-slate-800 to-slate-900 rounded-3xl p-8 border border-green-500/20 text-center">
+     <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-green-500/20 flex items-center justify-center text-3xl animate-pulse">
+      ✅
+     </div>
+     <h3 class="text-white font-bold text-2xl mb-2">Welcome to Pro! 🎉</h3>
+     <p class="text-gray-400 text-sm mb-6">Your unlimited stories await. Let's create some viral content!</p><button onclick="closeSuccessModal()" class="w-full glow-btn text-white font-bold py-3 px-6 rounded-xl">Start Creating 🚀</button>
+    </div>
+   </div>
+   <script>
+// --- STORY DATABASE ---
+const STORIES = {
+  crush: {
+    emotional: {
+      hinglish: {
+        short: [
+          { hook: "Usne mujhe ignore kiya… par last message dekh ke ro doge 😢", story: "Maine usse roz good morning bheja. Kabhi reply nahi aaya. Ek din maine bheja — 'Theek hai, ab nahi bhejna.' 2 minute baad uska message aaya: 'Please mat roko… yahi ek cheez hai jo meri subah achi karti hai.'", twist: "Plot twist: Woh mujhe block isliye karti thi kyunki uska boyfriend uska phone check karta tha 💔", caption: "Kuch log express nahi kar paate… par feel sab karte hain.", hashtags: "#crushstory #sadlove #viral #feelings #hindivibes #reels" },
+          { hook: "Woh class mein peeche baithti thi… aur main uski wajah se first aata tha 📚💘", story: "Mujhe padhai se koi lena dena nahi tha. Par jab usne bola 'Mujhe intelligent ladke pasand hain'… maine poori raat jaag ke padha. Result aaya — 95%.", twist: "Twist: Usne result dekha, smile ki, aur boli — 'Mujhe pata tha tu kar sakta hai.' Tab samjha — woh motivate kar rahi thi, crush nahi thi… coach thi 😭", caption: "Kabhi kabhi crush hi best motivation hoti hai.", hashtags: "#crushstory #emotional #motivation #love #relatable #trending" }
+        ],
+        medium: [
+          { hook: "Usne meri photo like ki… 3 saal purani 😳💀", story: "Maine notice kiya notification — 'She liked your photo.' Check kiya toh 2019 ki photo thi. Matlab woh mera poora profile stalk kar rahi thi. Dil dhadak gaya. Maine screenshot liya, best friend ko bheja. Usne bola 'Bhai propose kar de!'\n\nMaine himmat jodi. DM kiya — 'Hey, noticed you liked my old photo 😄'\n\nWoh online aayi… typing… typing band… fir 10 minute baad reply aaya: 'Sorry galti se ho gaya 😅'\n\nDil toot gaya. Par fir raat ko 2 baje uska message aaya: 'Actually galti se nahi hua tha. I was looking at your smile.'", twist: "Plot twist: Aaj woh meri girlfriend hai. Galti se like ne zindagi badal di 💘", caption: "Kabhi kabhi 'galti se' mein bhi taqdeer hoti hai.", hashtags: "#lovestory #crushstory #viral #instagram #hinglish #romantic" }
+        ],
+        long: [
+          { hook: "Maine 4 saal wait kiya… usne ek minute mein sab khatam kar diya 💔", story: "Class 9 se dekhta tha usse. Kabhi baat nahi hui. Class 10 mein bench pass aayi — dil ki dhadkan badh gayi. Class 11 mein group project mein saath aaye — best 2 months of my life. Class 12 mein finally bola — 'Mujhe tujhse kuch kehna hai.'\n\nUsne muskurake bola — 'Bol na.'\n\nMaine bola — 'I really like you. Like, bohot zyada.'\n\nWoh chup ho gayi. 10 second. 20 second. Fir boli — 'Tu mera best friend hai… aur main kisi aur ko like karti hoon.'\n\nMaine smile kiya. Ghar aake roya. 4 saal ka sapna, 1 minute mein khatam.\n\nPar ek cheez samjh aayi — feelings express karna galat nahi hai. Galat yeh hai ki kabhi bolo hi nahi.", twist: "Epilogue: 2 saal baad usne khud message kiya — 'Kaash maine haan bola hota.' Par tab tak main move on kar chuka tha.", caption: "Timing matters more than feelings.", hashtags: "#heartbreak #crushstory #emotional #viral #truelove #hindivibes #reels #trending" }
+        ]
+      },
+      hindi: {
+        short: [
+          { hook: "उसने कहा 'बस दोस्त हैं हम'… फिर रोते हुए गले लगा लिया 😢", story: "मैंने पूछा — 'हम क्या हैं?' उसने कहा — 'दोस्त, और कुछ नहीं।' मैं मुड़ा, चलने लगा। पीछे से आवाज़ आई — 'रुक जा…' और उसने गले लगा लिया। बोली — 'दोस्त इसलिए कहा क्योंकि तुझे खोने से डर लगता है।'", twist: "प्लॉट ट्विस्ट: वो डर सच हो गया — 6 महीने बाद वो शहर छोड़ कर चली गई 💔", caption: "डर कभी-कभी सच हो जाते हैं।", hashtags: "#hindistory #emotional #crush #love #viral #sadstory" }
+        ],
+        medium: [
+          { hook: "उसकी शादी का कार्ड आया… मेरे हाथों में 💔", story: "4 साल उसे चाहा। कभी बोला नहीं। सोचता रहा — 'कल बोलूंगा।' वो कल कभी नहीं आया।\n\nएक दिन उसका मैसेज आया — 'एक खुशखबरी है!' दिल ने कहा शायद वो भी… पर मैसेज में लिखा था — 'मेरी शादी तय हो गई!'\n\nकार्ड देखा — उस पर किसी और का नाम था, मेरा नहीं। मैंने लिखा — 'बहुत खुशी हुई!' और फोन रख के रो दिया।", twist: "शादी में गया। जब वो स्टेज पर थी, उसने मुझे देखा और एक पल के लिए आँखें भर आईं। वो पल — बस वही मेरा था।", caption: "कुछ कहानियाँ अधूरी ही खूबसूरत होती हैं।", hashtags: "#sadlove #hindistory #emotional #heartbreak #viral #trending" }
+        ],
+        long: [
+          { hook: "उसने कहा 'I love you'… पर मुझसे नहीं 😭", story: "कॉलेज का पहला दिन था। वो सामने बैठी थी। मैंने सोचा — 'इससे खूबसूरत कोई नहीं।'\n\nधीरे-धीरे बात होने लगी। लंच साथ, लाइब्रेरी साथ, हर जगह साथ। दोस्तों ने कहा — 'भाई, बोल दे उसे।'\n\nमैं हिम्मत जुटा रहा था। एक शाम उसका मैसेज आया — 'सुन, मुझे कुछ बताना है।' दिल तेज़ धड़कने लगा।\n\nफोन उठाया। उसने कहा — 'मुझे किसी से प्यार हो गया है।' मैंने पूछा — 'कौन?' उसने कहा — 'राहुल। वो IT वाला।'\n\nमैंने फोन काटा। बालकनी में खड़ा रहा 2 घंटे। आँखें सूखी थीं पर अंदर तूफ़ान था।\n\nउसकी खुशी में खुश रहा। शादी में गया। तोहफ़ा दिया। मुस्कुराया।\n\nपर जब वो विदाई में रोई — उस एक पल में उसने मेरी तरफ़ देखा और मुझे लगा… शायद वो भी जानती थी।", twist: "5 साल बाद उसका मैसेज आया: 'काश मैंने उस दिन तुम्हारा नाम लिया होता।' मैंने reply नहीं किया। कुछ दर्द जवाब नहीं माँगते।", caption: "हर अधूरी कहानी, किसी की पूरी ज़िंदगी बदल देती है।", hashtags: "#lovestory #heartbreak #hindi #emotional #viral #trending #reels" }
+        ]
+      },
+      english: {
+        short: [
+          { hook: "She said 'We're just friends'… then cried when I left 💔", story: "I told her how I felt. She said 'I don't see you that way.' I nodded, turned around, started walking. Then I heard her voice crack — 'Wait.' She hugged me from behind. 'I said friends because I'm scared of losing you.'", twist: "Plot twist: She was right to be scared. Life took us to different cities, and we never saw each other again.", caption: "Some people enter your life to teach you what love feels like… and what loss means.", hashtags: "#crushstory #sadlove #emotional #viral #relatable #feelings" }
+        ],
+        medium: [
+          { hook: "I waited 3 years to tell her… she waited 3 years to hear it 😢", story: "We sat next to each other in college for 3 years. I wrote her name in my notebook margins. She saved my number as '❤️' in her phone. Neither of us said a word.\n\nOn the last day of college, I finally said — 'I've always liked you.'\n\nShe smiled with tears in her eyes and said — 'I know. I was waiting for you to say it.'\n\n'Then why didn't YOU say something?'\n\n'Because I wanted to be sure you were brave enough to love me.'", twist: "We lost 3 years being careful. But that one moment made up for all of them. We're together now. Sometimes silence speaks, but courage wins.", caption: "Don't wait for the perfect moment. Make the moment perfect.", hashtags: "#lovestory #crush #emotional #couplegoals #viral #trending" }
+        ],
+        long: [
+          { hook: "She liked my 3-year-old photo at 2 AM… and changed my life forever 🌙", story: "It was 2 AM. I was scrolling through memes, half asleep. Then a notification: 'She liked your photo.'\n\nI checked — it was from 2019. A random selfie. She had scrolled through THREE YEARS of my profile.\n\nMy heart started racing. Should I text her? No, that's weird. But she literally stalked my profile at 2 AM — that's not nothing.\n\nI stared at my phone for 20 minutes. Then typed: 'Interesting photo choice for 2 AM stalking 😄'\n\nShe came online. Typing… stopped. Typing… stopped. Finally: 'OMG I'm so embarrassed. My finger slipped 😅'\n\nI played along. 'Sure, your finger slipped through 3 years of photos.'\n\nShe sent a laughing emoji. Then: 'Okay fine. I was looking at your smile. Happy?'\n\nI wasn't just happy. I was floating.\n\nWe talked until sunrise. Then the next night. And the next. Three months of 2 AM conversations later, I met her at a coffee shop.\n\nShe walked in, saw me, and said — 'You look better than your 2019 photo.'\n\nI said — 'And you're the reason I smile in photos now.'", twist: "That was two years ago. Last week, she showed me her phone. My contact name? '2AM Boy ❤️' — saved since that first night.", caption: "The best love stories start with accidents. And courage.", hashtags: "#lovestory #romantic #crushstory #viral #couplegoals #2am #trending #reels" }
+        ]
+      }
+    },
+    funny: {
+      hinglish: {
+        short: [
+          { hook: "Crush ko impress karne gaya… chappal toot gayi 💀😂", story: "College mein crush ke saamne walk kar raha tha — full attitude, hair set. Tabhi chappal ka strap toota. Gir gaya seedha uske paao ke paas.", twist: "Usne haath diya uthane ke liye. 'Filmy entry thi yeh toh!' Ab woh meri girlfriend hai. Chappal ki keemat? ₹99. Uska haath? Priceless 😂💘", caption: "Kuch rishte chappal todne se bante hain.", hashtags: "#funny #crushstory #comedy #viral #relatable #reels" }
+        ],
+        medium: [
+          { hook: "Crush ko message kiya 'I love you'… galat group mein chala gaya 😱💀", story: "Raat ke 2 baje, himmat aai. Type kiya — 'I love you so much, you're the most beautiful person I've ever seen.'\n\nSend kiya. Sukoon aaya. Fir dekha — Family Group mein bhej diya.\n\nMummy: 'Kitna sweet hai mera beta 🥰'\nPapa: 'Kisko bheja?'\nChacha: 'Shaadi pakki? 😂'\nDadi: 'Meri bhi photo bhejo'\n\nMaine phone airplane mode pe daal diya.", twist: "Crush ko eventually pata chala (cousin ne bataya). Usne reply kiya: 'Family approval mil gayi toh ab mujhe bhi bol do 😏'\n\nAb actually dating kar rahe hain. Thanks family group. 😂", caption: "Family group ne rishta pakka kar diya.", hashtags: "#funny #crushfail #familygroup #viral #comedy #trending" }
+        ],
+        long: [
+          { hook: "Bhai ne propose kiya… galat ladki ko. Fir jo hua woh 💀😂", story: "Mere dost Rohit ne 2 mahine planning ki. Rose kharida. Speech ready ki. Mirror mein 50 baar practice ki.\n\nCollege canteen mein gaya. Door se dekha — pink top, ponytail, corner seat. 'Yahi hai,' usne socha.\n\nPeeche se gaya. Ghutno pe baitha. Bola — 'Tumse pehli baar dekha tab se neend nahi aati. Will you be my girlfriend?'\n\nLadki mudi. Woh Priya nahi thi. Woh Priya ki chhoti behen thi. Class 10th student.\n\nBehen boli — 'Bhaiya, meri exam hai kal. Baad mein aana.'\n\nPoori canteen mein taaliyan baji. Rohit ka chehra laal ho gaya. Woh rose canteen ke uncle ko de aaya.\n\nAsli Priya bahar khadi thi. Sab dekh liya. Usne Rohit se bola — 'Next time chasma laga ke aana.'\n\nRohit ne chasma kharida. Seriously.", twist: "3 months baad Rohit ne SAHI Priya ko propose kiya. Chasma pehen ke. Usne haan bola — 'Sirf isliye kyunki chasme mein cute lagta hai.' \n\nAur woh chhoti behen? Woh ab Rohit ko 'Jija ji' bulati hai. 😂", caption: "Propose karne se pehle chasma zaroor lagao.", hashtags: "#funnyproposal #comedy #viral #crushfail #relatable #trending #reels" }
+        ]
+      },
+      hindi: {
+        short: [
+          { hook: "क्रश को impress करने गया… कुत्ते ने chase कर लिया 🐕😂", story: "उसके घर के सामने से 'casually' गुज़र रहा था। अचानक पड़ोस का Tommy भागा। मैं चिल्लाता हुआ भागा — सीधा उसके gate से टकराया।", twist: "वो बालकनी से देख रही थी। बोली — 'Tommy को thanks बोलो, वरना तुम कभी मेरे gate तक नहीं आते!' 😂💘", caption: "कभी-कभी कुत्ते भी wingman बन जाते हैं।", hashtags: "#funny #crushstory #comedy #viral #hindi #reels" }
+        ],
+        medium: [
+          { hook: "क्रश को impress करने गया… कुत्ते ने chase कर लिया 🐕😂", story: "उसके घर के सामने से 'casually' गुज़र रहा था। अचानक पड़ोस का Tommy भागा। मैं चिल्लाता हुआ भागा — सीधा उसके gate से टकराया।", twist: "वो बालकनी से देख रही थी। बोली — 'Tommy को thanks बोलो, वरना तुम कभी मेरे gate तक नहीं आते!' 😂💘", caption: "कभी-कभी कुत्ते भी wingman बन जाते हैं।", hashtags: "#funny #crushstory #comedy #viral #hindi #reels" }
+        ],
+        long: [
+          { hook: "क्रश को impress करने गया… कुत्ते ने chase कर लिया 🐕😂", story: "उसके घर के सामने से 'casually' गुज़र रहा था। बाल सेट किए, perfume लगाया, attitude on. Plan था — वो बालकनी पर होगी, मैं cool walk करूँगा, eye contact होगा, done.\n\nपर ज़िंदगी को मेरे plans से कोई लेना-देना नहीं था।\n\nजैसे ही उसके घर के सामने पहुँचा, पड़ोस का Tommy भागा — full speed. मैं चिल्लाता हुआ भागा। Chappal गिरी, phone गिरा, इज़्ज़त गिरी।\n\nGate से टकराया। गिर गया। Tommy ने मुँह चाट लिया।", twist: "वो बालकनी से video बना रही थी। 2 million views आए। Caption था — 'मेरा future husband और उसका competition Tommy' 😂\n\nअब हम dating कर रहे हैं। Tommy को weekly treat देता हूँ।", caption: "प्यार की राहें अजीब होती हैं — कभी-कभी कुत्ते वाली।", hashtags: "#funny #crushstory #comedy #viral #hindi #trending #reels" }
+        ]
+      },
+      english: {
+        short: [
+          { hook: "Tried to impress my crush… autocorrect destroyed me 💀", story: "Texted her: 'You're the most beautiful person I know.' Autocorrect changed it to: 'You're the most beautiful PIGEON I know.' She replied: 'Coo coo to you too 🐦'", twist: "She changed my contact name to 'Pigeon Boy.' We've been dating 6 months. She still calls me that. 😂💘", caption: "Autocorrect: destroying love stories since 2010.", hashtags: "#funny #autocorrect #crushfail #viral #comedy #relatable" }
+        ],
+        medium: [
+          { hook: "I tried to slide into her DMs… and slid into her mom's instead 😱", story: "Found my crush on Instagram. Typed a smooth message: 'Hey, I think you're really cute. Coffee sometime? ☕'\n\nHit send. Felt confident. Then realized — the profile said 'Proud mom of 2 🌸' and had photos of gardening.\n\nI had messaged her MOTHER.\n\nMom replied: 'That's so sweet! My daughter is single. Let me give her your number 😊'\n\nI wanted to delete my existence.", twist: "Her mom literally set us up. We went on a date. It was amazing.\n\nAt dinner, her mom texted: 'You're welcome 😘'\n\nBest wingwoman ever. 😂", caption: "Sometimes moms are the best matchmakers.", hashtags: "#funny #dmfail #crushstory #viral #comedy #wingmom #trending" }
+        ],
+        long: [
+          { hook: "I tried to slide into her DMs… and slid into her mom's instead 😱", story: "Found my crush on Instagram. Typed a smooth message: 'Hey, I think you're really cute. Coffee sometime? ☕'\n\nHit send. Felt confident for exactly 4 seconds. Then I noticed — the profile bio said 'Proud mom of 2 🌸 Garden lover 🌻' and the recent post was a casserole recipe.\n\nI had messaged her MOTHER.\n\nPanic mode: ON. Delete message? Too late — 'Seen ✓✓'\n\nMom replied within 30 seconds: 'Aww that's so sweet young man! 😊 But I'm happily married for 25 years. However… my daughter IS single. Let me forward this to her!'\n\nBefore I could type 'PLEASE NO' — mom had screenshotted everything.\n\nMy crush texted me: 'So you tried to date my mom first? Interesting strategy 😂'\n\nI wanted the earth to swallow me.", twist: "She thought it was hilarious. We went on a date. Her mom packed us sandwiches 'for the road.'\n\n6 months later, at a family dinner, her dad said: 'So you're the boy who tried to date my wife?'\n\nThe whole table laughed. I turned red. My crush held my hand under the table and whispered — 'Best wrong DM ever.'\n\nHer mom's contact name in my phone? 'The Real MVP 👑' 😂", caption: "The worst DM fail became the best love story.", hashtags: "#funny #dmfail #crushstory #viral #comedy #trending #wingmom #reels" }
+        ]
+      }
+    },
+    dramatic: {
+      hinglish: {
+        short: [
+          { hook: "Usne bola 'Main tumse pyaar karti hoon'… par screen record on tha 😱", story: "Late night call. Finally usne bola — 'I love you.' Main khushi se pagal. Tabhi notification aayi — 'Screen recording saved.' Usne sab record kar liya tha.", twist: "Usne woh recording apni best friend ko bheji. Caption: 'Finally bol diya. Ab shaadi ki planning karo.' Uski best friend? Meri behen thi. 💀", caption: "Pyaar mein privacy naam ki cheez nahi hoti.", hashtags: "#drama #crushstory #plottwist #viral #hinglish #reels" }
+        ],
+        medium: [
+          { hook: "Usne bola 'Main tumse pyaar karti hoon'… par screen record on tha 😱", story: "Late night call. Finally usne bola — 'I love you.' Main khushi se pagal. Tabhi notification aayi — 'Screen recording saved.' Usne sab record kar liya tha.\n\nMaine pucha — 'Tune record kiya?!' Woh hasi — 'Proof chahiye tha. Tu baad mein deny karega.'\n\n'Main kyun deny karunga?!'\n\n'Kyunki teri ex ne bola tu commitment se darta hai.'", twist: "Usne woh recording group mein bhej di — 'Official announcement.' 47 logo ne dekha before maine phone check kiya. Meri mummy ne comment kiya: 'Baraat kab nikalein?' 💀", caption: "Jab pyaar public ho jaaye toh wapsi ka raasta band.", hashtags: "#drama #lovestory #viral #plottwist #hinglish #trending" }
+        ],
+        long: [
+          { hook: "Usne bola 'Choose — main ya woh'… dono ne ek saath pucha 😱", story: "Do ladkiyan. Dono se baat hoti thi. 'Just friends' — yahi bola dono ko.\n\nEk din dono ne SAME time pe message kiya: 'Mujhe kuch puchna hai.' Conference call ho gayi — matlab dono ne ek group bana liya MUJHE add karke.\n\nPehli boli: 'Tu usse baat karta hai?'\nDoosri boli: 'Tu ISSE baat karta hai?'\n\nMaine bola: 'Hum sab dost hain…'\n\nDono ek saath: 'CHOOSE.'\n\nMaine socha 5 minute. Heart racing. Palms sweaty.\n\nFir maine bola: 'Main dono ko choose nahi kar sakta… kyunki mujhe koi aur pasand hai.'\n\nSilence. Fir dono: 'KAUN?!'\n\n'Woh jo canteen mein chai deti hai. Usne aaj mujhe extra biscuit diya.'", twist: "Dono ladkiyan ab best friends hain. Mujhe block kar diya. Chai wali aunty se ab free chai milti hai — unhone sab sun liya tha.\n\nMaine relationship nahi paayi, par lifetime free chai mil gayi. Fair deal? 😂", caption: "Pyaar ka triangle ban gaya… par chai ne baazi maari.", hashtags: "#drama #funny #lovetriangle #viral #plottwist #trending #reels" }
+        ]
+      },
+      hindi: {
+        short: [
+          { hook: "उसने कहा 'I love you'… दोनों को एक साथ 😱", story: "दोनों बेस्ट फ्रेंड्स थीं। एक दिन पता चला — वो दोनों को same message भेजता था, copy-paste। Word to word same.", twist: "दोनों ने मिलकर उसे एक ही reply भेजा: 'हमें भी copy-paste पसंद है — Blocked.' 💀", caption: "Copy-paste प्यार की expiry जल्दी होती है।", hashtags: "#drama #betrayal #hindi #viral #plottwist #trending" }
+        ],
+        medium: [
+          { hook: "उसने कहा 'I love you'… दोनों को एक साथ 😱", story: "दोनों बेस्ट फ्रेंड्स थीं। एक दिन पता चला — वो दोनों को same message भेजता था, copy-paste। Word to word same.\n\nदोनों ने screenshots compare किए। हर message — same. 'Good morning sunshine ☀️' से लेकर 'You're the only one' तक।\n\nदोनों ने plan बनाया।", twist: "दोनों ने उसे same restaurant बुलाया, same time पर। वो पहुँचा — दोनों एक table पर बैठी थीं।\n\nउसका चेहरा देखने लायक था। दोनों ने एक साथ बोला: 'Surprise! 🎉'\n\nउसने bill भरा — दोनों का। और दोनों ने block किया — permanently. 💅", caption: "बेवफ़ाई का बिल बहुत महँगा आता है।", hashtags: "#drama #betrayal #hindi #viral #revenge #girlpower #trending" }
+        ],
+        long: [
+          { hook: "उसने कहा 'I love you'… दोनों को एक साथ 😱", story: "रिया और प्रिया — बचपन की सहेलियाँ। दोनों को एक लड़का पसंद आया — आर्यन।\n\nआर्यन ने दोनों को separately propose किया। दोनों ने हाँ कहा। 3 महीने तक सब smooth चला।\n\nएक दिन रिया ने प्रिया को message दिखाया: 'Good morning my queen 👑'\nप्रिया ने अपना फोन निकाला: 'Good morning my queen 👑' — same message, same time, same emoji.\n\nदोनों ने पूरी chat compare की। हर line copy-paste. 'You're the only one' दोनों को भेजा था।\n\nदोनों ने plan बनाया — Operation Expose.\n\nStep 1: दोनों ने उसे same restaurant बुलाया, same time.\nStep 2: दोनों एक table पर बैठ गईं.\nStep 3: Wait.\n\nआर्यन आया। दरवाज़ा खोला। दोनों को देखा। मुँह खुला रह गया।\n\nरिया: 'Hi baby!'\nप्रिया: 'Hi baby!'\nDono together: 'Oh wait — which queen am I? 👑'", twist: "आर्यन ने bill भरा — ₹3,400। दोनों ने dessert भी मँगवाया — 'breakup celebration hai.'\n\nरिया और प्रिया की friendship और strong हो गई।\nआर्यन? अभी तक single है।\n\nAnd the waiter? उसने सब देखा। Instagram story डाली — 'आज का best drama, table number 7.' 50K views. 😂", caption: "Queens don't compete — they collaborate. 👑", hashtags: "#drama #revenge #girlpower #viral #plottwist #hindi #trending #reels" }
+        ]
+      },
+      english: {
+        short: [
+          { hook: "She said 'I love you'… to both of us. At the same time. 😱", story: "Best friends. Same guy. He sent the exact same 'good morning beautiful' text to both of them. Word for word. Emoji for emoji.", twist: "They compared screenshots, created a group chat, added him, and sent: 'Good morning beautiful 🌸 — from both your girlfriends. Goodbye. 💅'", caption: "Copy-paste love gets copy-paste karma.", hashtags: "#drama #plottwist #viral #betrayal #girlpower #trending" }
+        ],
+        medium: [
+          { hook: "He texted 'You're the only one'… to 3 different girls 💀", story: "Sarah found out on a Tuesday. She was showing her friend Maya a cute text: 'You're my everything, my only one ❤️'\n\nMaya went quiet. Pulled out her phone. Same message. Same guy. Same timestamp.\n\nThey called Jessica. Same. Message.\n\nThree girls. Three 'only ones.' One group chat was created that night.", twist: "They invited him to dinner — all three showed up. He walked in, saw the table, and tried to walk out.\n\nSarah: 'Sit down, Romeo.'\nMaya: 'We ordered for you. It's called the Loyalty Special.'\nJessica: 'It doesn't exist. Just like your honesty.'\n\nHe paid the bill. All three blocked him before dessert arrived. 💅", caption: "Three queens, one clown, and a very expensive dinner.", hashtags: "#drama #cheater #exposed #viral #girlpower #trending" }
+        ],
+        long: [
+          { hook: "He texted 'You're the only one'… to 3 different girls 💀", story: "It started with a screenshot.\n\nSarah was showing her coworker a romantic text from her boyfriend Jake: 'You make every day worth living. You're the only one for me. ❤️'\n\nHer coworker Maya froze. Pulled out her phone. Same message. Same Jake. Sent 2 minutes apart.\n\nMaya: 'Sarah… we need to talk.'\n\nThey compared notes. Every 'good morning' text? Identical. Every 'I miss you'? Copy-pasted. Even the TYPOS were the same.\n\nThen they found Jessica — Jake's 'study partner.' Same messages. Same pet names. Same promises.\n\nOperation: Table for Four was born.\n\nFriday night. Fancy restaurant. Sarah booked a table for 4. All three arrived early, sat together, ordered appetizers.\n\nJake walked in at 8 PM sharp, saw one girlfriend. Smiled. Saw the second. Froze. Saw the third. Tried to leave.\n\n'SIT. DOWN.' — all three, in unison.\n\nJake sat.\n\nSarah: 'So which one of us is the only one?'\nMaya: 'We compared notes. Every. Single. Message.'\nJessica: 'Even the typos. You couldn't even cheat originally?'", twist: "Jake paid the bill — ₹8,500. The girls ordered the most expensive items on the menu, plus dessert. 'Breakup celebration,' they told the waiter.\n\nThe waiter filmed the whole thing (with permission). Posted it. 2.3 million views.\n\nSarah, Maya, and Jessica? Now best friends. They have a group chat called 'Jake's Only Ones 💅'\n\nJake? Changed his number. Twice.", caption: "The only thing he was loyal to was copy-paste.", hashtags: "#drama #cheaterexposed #girlpower #viral #plottwist #trending #comedy #reels" }
+        ]
+      }
+    }
+  },
+  drama: { emotional: {}, funny: {}, dramatic: {} },
+  funny: { emotional: {}, funny: {}, dramatic: {} },
+  jealousy: { emotional: {}, funny: {}, dramatic: {} },
+  caught: { emotional: {}, funny: {}, dramatic: {} },
+  sibling: { emotional: {}, funny: {}, dramatic: {} }
+};
+
+// Fill missing categories with crush stories as fallback
+['drama','funny','jealousy','caught','sibling'].forEach(cat => {
+  ['emotional','funny','dramatic'].forEach(tone => {
+    ['hinglish','hindi','english'].forEach(lang => {
+      ['short','medium','long'].forEach(len => {
+        if (!STORIES[cat][tone][lang]) STORIES[cat][tone][lang] = {};
+        if (!STORIES[cat][tone][lang][len]) {
+          STORIES[cat][tone][lang][len] = STORIES.crush[tone]?.[lang]?.[len] || STORIES.crush.emotional[lang]?.short || [];
+        }
+      });
+    });
+  });
+});
+
+let currentStory = null;
+let currentStoryCode = null;
+let generationsUsed = parseInt(localStorage.getItem('storydrop_gens') || '0');
+let freeLimit = 1;
+
+// Generate unique story code
+function generateStoryCode() {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return code;
+}
+
+// Save story to localStorage with code
+function saveStoryWithCode(code, story, metadata) {
+  const storyData = {
+    code,
+    story,
+    metadata,
+    createdAt: new Date().toISOString()
+  };
+  localStorage.setItem(`story_${code}`, JSON.stringify(storyData));
+}
+
+// Retrieve story by code
+function retrieveStoryByCode(code) {
+  const data = localStorage.getItem(`story_${code}`);
+  return data ? JSON.parse(data) : null;
+}
+
+function generateStory() {
+  // Check if free limit exceeded
+  if (generationsUsed >= freeLimit) {
+    showUpgradeModal();
+    return;
+  }
+
+  const cat = document.getElementById('selCategory').value;
+  const lang = document.getElementById('selLanguage').value;
+  const tone = document.getElementById('selTone').value;
+  const len = document.getElementById('selLength').value;
+  const dialogue = document.getElementById('chkDialogue').checked;
+  const hashtags = document.getElementById('chkHashtags').checked;
+
+  const btn = document.getElementById('btnGenerate');
+  btn.innerHTML = '<span class="spinner"></span> Generating...';
+  btn.disabled = true;
+  btn.classList.add('pulse-ring');
+
+  setTimeout(() => {
+    const stories = STORIES[cat]?.[tone]?.[lang]?.[len] || STORIES.crush.emotional.hinglish.short;
+    const story = stories[Math.floor(Math.random() * stories.length)];
+    currentStory = story;
+
+    let output = `🪝 HOOK:\n${story.hook}\n\n📖 STORY:\n${story.story}\n\n🔄 TWIST:\n${story.twist}`;
+    if (dialogue) {
+      output = output.replace(/\n/g, '\n').replace(/(["'].*?["'])/g, '💬 $1');
+    }
+    output += `\n\n✍️ CAPTION:\n${story.caption}`;
+    if (hashtags) output += `\n\n🏷️ HASHTAGS:\n${story.hashtags}`;
+
+    document.getElementById('storyOutput').textContent = output;
+    document.getElementById('outputBox').classList.remove('hidden');
+    document.getElementById('outputBox').classList.add('animate-in');
+
+    // Generate and save story code
+    currentStoryCode = generateStoryCode();
+    saveStoryWithCode(currentStoryCode, output, {
+      category: cat,
+      language: lang,
+      tone: tone,
+      length: len
+    });
+    document.getElementById('storyCodeDisplay').textContent = currentStoryCode;
+
+    // Increment and save
+    generationsUsed++;
+    localStorage.setItem('storydrop_gens', generationsUsed);
+    updateGenCounter();
+
+    btn.innerHTML = '<i data-lucide="sparkles" style="width:18px;height:18px;"></i> Generate Story ✨';
+    btn.disabled = false;
+    btn.classList.remove('pulse-ring');
+    lucide.createIcons();
+  }, 1200);
+}
+
+function updateGenCounter() {
+  const counter = document.getElementById('genCounter');
+  if (counter) {
+    counter.textContent = `${generationsUsed}/${freeLimit}`;
+    if (generationsUsed >= freeLimit) {
+      counter.style.color = '#ef4444';
+      counter.parentElement.style.borderColor = '#ef4444';
+    }
+  }
+}
+
+function showUpgradeModal() {
+  const modal = document.getElementById('upgradeModal');
+  modal.classList.remove('hidden');
+  modal.classList.add('animate-in');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeUpgradeModal() {
+  const modal = document.getElementById('upgradeModal');
+  modal.classList.add('hidden');
+  document.body.style.overflow = 'auto';
+}
+
+function copyStory() {
+  const text = document.getElementById('storyOutput').textContent;
+  navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard! ✅'));
+}
+
+function downloadStory() {
+  const text = document.getElementById('storyOutput').textContent;
+  const blob = new Blob([text], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'storydrop-story.txt';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Downloaded! 📥');
+}
+
+function copyStoryCode() {
+  if (currentStoryCode) {
+    navigator.clipboard.writeText(currentStoryCode).then(() => showToast(`Story code ${currentStoryCode} copied! ✅`));
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+function toggleFaq(btn) {
+  const answer = btn.nextElementSibling;
+  const icon = btn.querySelector('.faq-icon');
+  const isOpen = !answer.classList.contains('hidden');
+  // Close all
+  document.querySelectorAll('.faq-answer').forEach(a => a.classList.add('hidden'));
+  document.querySelectorAll('.faq-icon').forEach(i => i.style.transform = '');
+  if (!isOpen) {
+    answer.classList.remove('hidden');
+    icon.style.transform = 'rotate(180deg)';
+  }
+}
+
+// Floating hearts
+function createHearts() {
+  const container = document.getElementById('heartsContainer');
+  const emojis = ['💘','💔','❤️','💕','🔥','✨','💗'];
+  for (let i = 0; i < 12; i++) {
+    const heart = document.createElement('span');
+    heart.className = 'heart-particle';
+    heart.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    heart.style.left = Math.random() * 100 + '%';
+    heart.style.animationDuration = (6 + Math.random() * 8) + 's';
+    heart.style.animationDelay = (Math.random() * 10) + 's';
+    heart.style.opacity = '0';
+    container.appendChild(heart);
+  }
+}
+createHearts();
+
+// --- ELEMENT SDK ---
+const defaultConfig = {
+  hero_title: "Create Viral Crush Stories in Seconds 💔🔥",
+  hero_subtitle: "Hooks, drama, emotions—ready-to-post scripts for Reels & Shorts. No writing skills needed.",
+  cta_text: "Generate Story Free",
+  free_price: "Free Forever",
+  pro_price: "₹199/mo",
+  background_color: "#0f0f1a",
+  surface_color: "#1a0a2e",
+  text_color: "#e2e8f0",
+  primary_action_color: "#e11d48",
+  font_family: "Outfit",
+  font_size: 16
+};
+
+async function onConfigChange(config) {
+  const t = (k) => config[k] || defaultConfig[k];
+  document.getElementById('heroTitle').textContent = t('hero_title');
+  document.getElementById('heroSubtitle').textContent = t('hero_subtitle');
+  document.getElementById('heroCtaText').textContent = t('cta_text');
+  document.getElementById('freePriceLabel').textContent = t('free_price');
+
+  const proPrice = t('pro_price');
+  document.getElementById('proPriceLabel').innerHTML = proPrice;
+
+  // Colors
+  const bg = t('background_color');
+  const surface = t('surface_color');
+  const text = t('text_color');
+  const action = t('primary_action_color');
+
+  document.querySelector('.hero-bg').style.background = `linear-gradient(135deg, ${bg} 0%, ${surface} 50%, ${bg} 100%)`;
+  document.querySelectorAll('.glow-btn').forEach(b => {
+    b.style.background = `linear-gradient(135deg, ${action}, ${action})`;
+    b.style.boxShadow = `0 0 30px ${action}66, 0 4px 20px rgba(0,0,0,0.3)`;
+  });
+  document.querySelectorAll('h1,h2,h3,.text-white').forEach(el => {
+    if (!el.closest('.glass-card') || el.tagName.match(/^H/)) el.style.color = text;
+  });
+
+  // Font
+  const font = t('font_family');
+  const size = t('font_size');
+  document.body.style.fontFamily = `${font}, Outfit, sans-serif`;
+  document.getElementById('heroTitle').style.fontSize = `${size * 2.5}px`;
+  document.getElementById('heroSubtitle').style.fontSize = `${size * 1.15}px`;
+}
+
+window.elementSdk.init({
+  defaultConfig,
+  onConfigChange,
+  mapToCapabilities: (config) => ({
+    recolorables: [
+      { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+      { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+      { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+      { get: () => config.primary_action_color || defaultConfig.primary_action_color, set: (v) => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); } }
+    ],
+    borderables: [],
+    fontEditable: { get: () => config.font_family || defaultConfig.font_family, set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); } },
+    fontSizeable: { get: () => config.font_size || defaultConfig.font_size, set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); } }
+  }),
+  mapToEditPanelValues: (config) => new Map([
+    ["hero_title", config.hero_title || defaultConfig.hero_title],
+    ["hero_subtitle", config.hero_subtitle || defaultConfig.hero_subtitle],
+    ["cta_text", config.cta_text || defaultConfig.cta_text],
+    ["free_price", config.free_price || defaultConfig.free_price],
+    ["pro_price", config.pro_price || defaultConfig.pro_price]
+  ])
+});
+
+// Init icons
+lucide.createIcons();
+
+function selectPlan(plan) {
+  // Simulate payment processing
+  closeUpgradeModal();
+  document.getElementById('successModal').classList.remove('hidden');
+  
+  // Unlock unlimited generations
+  freeLimit = 999;
+  localStorage.setItem('storydrop_gens_unlocked', 'true');
+  
+  // Close success modal after 2 seconds and show counter
+  setTimeout(() => {
+    closeSuccessModal();
+    updateGenCounter();
+    // Auto-generate next story
+    generateStory();
+  }, 2000);
+}
+
+function closeSuccessModal() {
+  const modal = document.getElementById('successModal');
+  modal.classList.add('hidden');
+}
+
+// Initialize counter on load
+document.addEventListener('DOMContentLoaded', () => {
+  // Check if already unlocked (from previous session)
+  if (localStorage.getItem('storydrop_gens_unlocked') === 'true') {
+    freeLimit = 999;
+  }
+  updateGenCounter();
+});
+</script>
+  </div>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9f4f104223c1f64b',t:'MTc3NzY0MTQxNi4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
